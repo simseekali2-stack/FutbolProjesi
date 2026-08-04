@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "325504809712",
+    "project_id": "futbol-projesi-af663",
+    "storage_bucket": "futbol-projesi-af663.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:325504809712:android:9dd0e9612f3b903eff2035",
+        "android_client_info": {
+          "package_name": "com.futbolprojesi"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBBh8zADZATmLAUrmQM3t7COXgv9lBlpvM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

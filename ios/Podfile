@@ -1,0 +1,41 @@
+ENV['RCT_NEW_ARCH_ENABLED'] = '0'
+
+require File.join(
+  File.dirname(`node --print "require.resolve('react-native/package.json')"`),
+  "scripts/react_native_pods"
+)
+
+platform :ios, '15.1'
+
+prepare_react_native_project!
+
+$RNFirebaseAsStaticFramework = true
+
+target 'FutbolProjesi' do
+  config = use_native_modules!
+
+  use_frameworks! :linkage => :static
+
+  use_react_native!(
+    :path => config[:reactNativePath],
+    :hermes_enabled => true,
+    :new_arch_enabled => false,
+    :app_path => "#{Pod::Config.instance.installation_root}/.."
+  )
+
+  post_install do |installer|
+    react_native_post_install(
+      installer,
+      config[:reactNativePath],
+      :mac_catalyst_enabled => false
+    )
+
+    installer.pods_project.targets.each do |target|
+      target.build_configurations.each do |build_config|
+        build_config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.1'
+        build_config.build_settings['CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES'] = 'YES'
+        build_config.build_settings['RCT_NEW_ARCH_ENABLED'] = '0'
+      end
+    end
+  end
+end

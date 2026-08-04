@@ -1,0 +1,14 @@
+{
+  "name": "FutbolProjesi",
+  "displayName": "FutbolProjesi",
+  "version": "5.0.0",
+  "android": {
+    "package": "com.futbolprojesi",
+    "versionCode": 3
+  },
+  "extra": {
+    "eas": {
+      "projectId": "3af92c90-3505-4188-b37e-31c9360d14ee"
+    }
+  }
+}
