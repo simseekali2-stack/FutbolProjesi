@@ -4,7 +4,7 @@
   "version": "5.0.0",
   "android": {
     "package": "com.futbolprojesi",
-    "versionCode": 3
+    "versionCode": 24
   },
   "extra": {
     "eas": {

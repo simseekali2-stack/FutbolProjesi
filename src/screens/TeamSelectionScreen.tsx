@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -11,11 +11,13 @@ import {
   Animated,
   StatusBar,
   Platform,
-  useColorScheme
+  useColorScheme,
+  RefreshControl
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { TEAMS } from '../constants';
+import { TeamContext } from '../context';
 
 const { width } = Dimensions.get('window');
 
@@ -33,10 +35,20 @@ const Icons = {
 };
 
 const TeamSelectionScreen = ({ onSelectTeam }: { onSelectTeam: (team: any) => void }) => {
-  const isDarkMode = useColorScheme() === 'dark';
+  const context = React.useContext(TeamContext);
+  const systemColorScheme = useColorScheme();
+  const isDarkMode = context ? context.isDarkMode : (systemColorScheme === 'dark');
   const [searchQuery, setSearchQuery] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
   const fadeAnim = useState(new Animated.Value(0))[0];
   const insets = useSafeAreaInsets();
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    setTimeout(() => {
+      setRefreshing(false);
+    }, 800);
+  }, []);
 
   useEffect(() => {
     Animated.timing(fadeAnim, {
@@ -112,6 +124,14 @@ const TeamSelectionScreen = ({ onSelectTeam }: { onSelectTeam: (team: any) => vo
                 renderItem={renderTeamItem}
                 style={styles.list}
                 showsVerticalScrollIndicator={false}
+                refreshControl={
+                  <RefreshControl
+                    refreshing={refreshing}
+                    onRefresh={onRefresh}
+                    colors={['#e63946']}
+                    tintColor={isDarkMode ? '#ffffff' : '#e63946'}
+                  />
+                }
                 ItemSeparatorComponent={() => <View style={[styles.divider, isDarkMode && { backgroundColor: '#1F1F1F' }]} />}
               />
             </View>

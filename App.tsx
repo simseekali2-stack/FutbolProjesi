@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
-import { StatusBar, StyleSheet, useColorScheme, View, Text, TouchableOpacity, Platform, PermissionsAndroid, Alert, ActivityIndicator, Animated } from 'react-native';
+import { StatusBar, StyleSheet, useColorScheme, View, Text, TouchableOpacity, Platform, PermissionsAndroid, Alert, ActivityIndicator, Animated, RefreshControl, ScrollView } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -52,45 +52,8 @@ function WebViewScreen({ route, navigation }: any) {
 
   const webViewRef = useRef<WebView>(null);
   const currentUrl = route.params?.url || initialUrl;
-  const [isLoading, setIsLoading] = useState(false);
-  const spinAnim = useRef(new Animated.Value(0)).current;
-  const spinAnimation = useRef<Animated.CompositeAnimation | null>(null);
-
-  const startSpin = useCallback(() => {
-    spinAnim.setValue(0);
-    spinAnimation.current = Animated.loop(
-      Animated.timing(spinAnim, {
-        toValue: 1,
-        duration: 700,
-        useNativeDriver: true,
-      })
-    );
-    spinAnimation.current.start();
-  }, [spinAnim]);
-
-  const stopSpin = useCallback(() => {
-    spinAnimation.current?.stop();
-    spinAnim.setValue(0);
-  }, [spinAnim]);
-
-  useEffect(() => {
-    if (isLoading) {
-      startSpin();
-    } else {
-      stopSpin();
-    }
-  }, [isLoading, startSpin, stopSpin]);
-
-  const spin = spinAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '360deg'],
-  });
-
-  const handleRefresh = useCallback(() => {
-    if (webViewRef.current) {
-      webViewRef.current.reload();
-    }
-  }, []);
+  const [refreshing, setRefreshing] = useState(false);
+  const [isAtTop, setIsAtTop] = useState(true);
 
   const injectedJS = `
     (function() {
@@ -111,6 +74,10 @@ function WebViewScreen({ route, navigation }: any) {
         .bottom-nav { display: none !important; }
         #themeToggleBtn { display: none !important; }
         .preloader, #preloader, .loader, .loader-wrapper, #loading, .loading-screen, .spinner-wrapper, .pre-loader { display: none !important; opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+        html, body {
+          overscroll-behavior-y: auto !important;
+          -webkit-overflow-scrolling: touch !important;
+        }
         ${isDarkMode ? `
           html, body {
             background-color: #000000 !important;
@@ -123,6 +90,12 @@ function WebViewScreen({ route, navigation }: any) {
         const preloader = document.querySelector('.preloader, #preloader, .loader, .loader-wrapper, #loading, .loading-screen, .spinner-wrapper, .pre-loader');
         if (preloader) preloader.remove();
       } catch(e) {}
+
+      // Scroll position tracker - bildir scroll pozisyonunu
+      window.addEventListener('scroll', function() {
+        const atTop = window.scrollY <= 5;
+        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'scrollPosition', atTop: atTop }));
+      }, { passive: true });
     })();
     true;
   `;
@@ -151,59 +124,67 @@ function WebViewScreen({ route, navigation }: any) {
     return unsubscribe;
   }, [navigation, initialUrl]);
 
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    webViewRef.current?.reload();
+  }, []);
+
+  const handleMessage = useCallback((event: any) => {
+    try {
+      const data = JSON.parse(event.nativeEvent.data);
+      if (data.type === 'scrollPosition') {
+        setIsAtTop(data.atTop);
+      }
+    } catch (e) {}
+  }, []);
+
   return (
     <View style={[styles.container, { paddingTop: insets.top, backgroundColor: isDarkMode ? '#000000' : '#fff' }]}>
-      {/* Refresh Header Bar */}
-      <View style={[styles.refreshBar, { backgroundColor: isDarkMode ? '#0F0F0F' : '#FFFFFF', borderBottomColor: isDarkMode ? '#1F1F1F' : '#F0F0F0' }]}>
-        <TouchableOpacity
-          onPress={handleRefresh}
-          style={styles.refreshButton}
-          activeOpacity={0.7}
-          disabled={isLoading}
-        >
-          <Animated.View style={{ transform: [{ rotate: spin }] }}>
-            <Svg viewBox="0 0 24 24" width={22} height={22}>
-              <Path
-                d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"
-                fill="none"
-                stroke={isLoading ? '#e63946' : (isDarkMode ? '#888' : '#999')}
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </Svg>
-          </Animated.View>
-        </TouchableOpacity>
-      </View>
-      <WebView
-        ref={webViewRef}
-        source={{ uri: currentUrl }}
-        style={[styles.webview, { backgroundColor: isDarkMode ? '#000000' : '#fff' }]}
-        injectedJavaScript={injectedJS}
-        injectedJavaScriptBeforeContentLoaded={injectedJS}
-        pullToRefreshEnabled={true}
-        domStorageEnabled={true}
-        javaScriptEnabled={true}
-        showsVerticalScrollIndicator={false}
-        overScrollMode="never"
-        decelerationRate={0.998}
-        allowsBackForwardNavigationGestures={true}
-        forceDarkOn={false}
-        onLoadStart={() => {
-          setIsLoading(true);
-          webViewRef.current?.injectJavaScript(injectedJS);
-        }}
-        onLoadEnd={() => {
-          setIsLoading(false);
-          webViewRef.current?.injectJavaScript(injectedJS);
-        }}
-        onNavigationStateChange={(navState) => {
-          webViewRef.current?.injectJavaScript(injectedJS);
-        }}
-      />
+      <ScrollView
+        contentContainerStyle={{ flex: 1 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            enabled={isAtTop}
+            colors={['#e63946']}
+            tintColor={isDarkMode ? '#ffffff' : '#e63946'}
+          />
+        }
+        scrollEnabled={false}
+      >
+        <WebView
+          ref={webViewRef}
+          source={{ uri: currentUrl }}
+          style={[styles.webview, { backgroundColor: isDarkMode ? '#000000' : '#fff' }]}
+          injectedJavaScript={injectedJS}
+          injectedJavaScriptBeforeContentLoaded={injectedJS}
+          nestedScrollEnabled={true}
+          bounces={false}
+          overScrollMode="never"
+          domStorageEnabled={true}
+          javaScriptEnabled={true}
+          showsVerticalScrollIndicator={false}
+          decelerationRate={0.998}
+          allowsBackForwardNavigationGestures={true}
+          forceDarkOn={false}
+          onMessage={handleMessage}
+          onLoadStart={() => {
+            webViewRef.current?.injectJavaScript(injectedJS);
+          }}
+          onLoadEnd={() => {
+            webViewRef.current?.injectJavaScript(injectedJS);
+            setRefreshing(false);
+          }}
+          onNavigationStateChange={(navState) => {
+            webViewRef.current?.injectJavaScript(injectedJS);
+          }}
+        />
+      </ScrollView>
     </View>
   );
 }
+
 
 const getIcon = (routeName: string, color: string, size: number) => {
   switch (routeName) {
@@ -342,19 +323,28 @@ const SuccessModal = ({ visible, teamName, onHome, isDarkMode }: { visible: bool
 
 function App(): React.JSX.Element {
   const systemColorScheme = useColorScheme();
-  const [themeMode, setThemeModeState] = useState<ThemeMode>('dark');
+  const [themeMode, setThemeModeState] = useState<ThemeMode>('system');
   const [selectedTeam, setSelectedTeam] = useState<any>(null);
   const [pendingTeam, setPendingTeam] = useState<any>(null);
   const [toast, setToast] = useState({ visible: false, message: '' });
   const [successModal, setSuccessModal] = useState({ visible: false, teamName: '' });
   const [showSplash, setShowSplash] = useState(true);
 
-  const isDarkMode = themeMode === 'system' ? systemColorScheme === 'dark' : themeMode === 'dark';
+  const isDarkMode = systemColorScheme === 'dark';
 
   const handleSetThemeMode = async (mode: ThemeMode) => {
     setThemeModeState(mode);
     try {
       await AsyncStorage.setItem('appTheme', mode);
+    } catch (e) {}
+  };
+
+  const loadSavedTheme = async () => {
+    try {
+      const savedTheme = await AsyncStorage.getItem('appTheme');
+      if (savedTheme === 'system' || savedTheme === 'dark' || savedTheme === 'light') {
+        setThemeModeState(savedTheme as ThemeMode);
+      }
     } catch (e) {}
   };
 
@@ -370,6 +360,7 @@ function App(): React.JSX.Element {
   };
 
   useEffect(() => {
+    loadSavedTheme();
     initializeApp();
 
     // Foreground notification handler
@@ -539,7 +530,7 @@ function App(): React.JSX.Element {
 
   return (
     <SafeAreaProvider>
-      <TeamContext.Provider value={{ selectedTeam, setSelectedTeam, showToast }}>
+      <TeamContext.Provider value={{ selectedTeam, setSelectedTeam, showToast, themeMode, setThemeMode: handleSetThemeMode, isDarkMode }}>
         {!selectedTeam ? (
           <TeamSelectionScreen onSelectTeam={onSelectTeam} />
         ) : (

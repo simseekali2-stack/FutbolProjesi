@@ -1,10 +1,12 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Image, StyleSheet, Animated, Dimensions, StatusBar, useColorScheme } from 'react-native';
+import { View, Image, StyleSheet, Animated, StatusBar, useColorScheme } from 'react-native';
 
-const { width } = Dimensions.get('window');
+const darkSplash = require('../assets/dark.jpeg');
+const whiteSplash = require('../assets/white.jpeg');
 
 const SplashScreen = () => {
-  const isDarkMode = useColorScheme() === 'dark';
+  const systemColorScheme = useColorScheme();
+  const isDarkMode = systemColorScheme === 'dark';
   const fadeAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -13,16 +15,18 @@ const SplashScreen = () => {
       duration: 1000,
       useNativeDriver: true,
     }).start();
-  }, []);
+  }, [fadeAnim]);
+
+  const splashSource = isDarkMode ? darkSplash : whiteSplash;
 
   return (
-    <View style={[styles.container, isDarkMode && { backgroundColor: '#000000' }]}>
+    <View style={[styles.container, { backgroundColor: isDarkMode ? '#000000' : '#FFFFFF' }]}>
       <StatusBar hidden={true} />
       <Animated.View style={[styles.logoContainer, { opacity: fadeAnim }]}>
         <Image
-          source={require('../assets/izmir_logo.jpg')}
+          source={splashSource}
           style={styles.logo}
-          resizeMode="contain"
+          resizeMode="cover"
         />
       </Animated.View>
     </View>
@@ -37,8 +41,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   logoContainer: {
-    width: width * 0.8,
-    height: width * 0.8,
+    width: '100%',
+    height: '100%',
   },
   logo: {
     width: '100%',

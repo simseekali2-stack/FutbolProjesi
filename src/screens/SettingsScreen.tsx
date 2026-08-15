@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -12,7 +12,8 @@ import {
   Modal,
   Dimensions,
   StatusBar,
-  useColorScheme
+  useColorScheme,
+  RefreshControl
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
@@ -94,6 +95,23 @@ const Icons = {
       <Path d="M22 6l-10 7L2 6" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   ),
+  Device: ({ color = '#333', size = 18 }) => (
+    <Svg viewBox="0 0 24 24" width={size} height={size}>
+      <Rect x="5" y="2" width="14" height="20" rx="3" fill="none" stroke={color} strokeWidth="2" />
+      <Path d="M12 18h.01" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" />
+    </Svg>
+  ),
+  Moon: ({ color = '#333', size = 18 }) => (
+    <Svg viewBox="0 0 24 24" width={size} height={size}>
+      <Path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  ),
+  Sun: ({ color = '#333', size = 18 }) => (
+    <Svg viewBox="0 0 24 24" width={size} height={size}>
+      <Circle cx="12" cy="12" r="5" fill="none" stroke={color} strokeWidth="2" />
+      <Path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" />
+    </Svg>
+  ),
 };
 
 const SOCIAL_LINKS = [
@@ -104,12 +122,22 @@ const SOCIAL_LINKS = [
 ];
 
 const SettingsScreen = ({ navigation }: any) => {
-  const isDarkMode = useColorScheme() === 'dark';
+  const systemColorScheme = useColorScheme();
   const context = React.useContext(TeamContext);
+  const isDarkMode = context?.isDarkMode ?? (systemColorScheme === 'dark');
+  const themeMode = context?.themeMode ?? 'system';
   const [modalVisible, setModalVisible] = useState(false);
   const [modalContent, setModalContent] = useState({ title: '', text: '' });
   const [confirmVisible, setConfirmVisible] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const insets = useSafeAreaInsets();
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    setTimeout(() => {
+      setRefreshing(false);
+    }, 800);
+  }, []);
 
   const onShare = async () => {
     try {
@@ -192,7 +220,18 @@ const SettingsScreen = ({ navigation }: any) => {
           <View style={styles.placeholder} />
         </View>
 
-        <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: 85 + insets.bottom + 20 }]} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: 85 + insets.bottom + 20 }]}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              colors={['#e63946']}
+              tintColor={isDarkMode ? '#ffffff' : '#e63946'}
+            />
+          }
+        >
           <View style={styles.titleSection}>
             <Text style={[styles.titleText, isDarkMode && { color: '#FFF' }]}>Ayarlar</Text>
             <Text style={[styles.subtitleText, isDarkMode && { color: '#AAA' }]}>Uygulama tercihlerini buradan yönetebilirsiniz.</Text>
@@ -208,28 +247,16 @@ const SettingsScreen = ({ navigation }: any) => {
                       <Path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" fill="none" stroke="#D4AF37" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                     </Svg>
                   </View>
-                  <Text style={[styles.menuItemText, isDarkMode && { color: '#F0F0F0' }]}>Karanlık Mod</Text>
+                  <View>
+                    <Text style={[styles.menuItemText, isDarkMode && { color: '#F0F0F0' }]}>Uygulama Teması</Text>
+                    <Text style={[styles.menuSubText, isDarkMode && { color: '#888' }]}>Cihaz Temasına Göre (Otomatik)</Text>
+                  </View>
                 </View>
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={() => context?.setThemeMode(isDarkMode ? 'light' : 'dark')}
-                  style={{
-                    width: 50,
-                    height: 28,
-                    borderRadius: 14,
-                    backgroundColor: isDarkMode ? '#e63946' : '#E0E0E0',
-                    padding: 2,
-                    justifyContent: 'center',
-                  }}
-                >
-                  <View style={{
-                    width: 24,
-                    height: 24,
-                    borderRadius: 12,
-                    backgroundColor: '#FFFFFF',
-                    alignSelf: isDarkMode ? 'flex-end' : 'flex-start',
-                  }} />
-                </TouchableOpacity>
+                <View style={styles.menuItemRight}>
+                  <Text style={[styles.themeStatusText, isDarkMode && { color: '#D4AF37' }]}>
+                    {isDarkMode ? 'Karanlık' : 'Aydınlık'}
+                  </Text>
+                </View>
               </View>
               <View style={[styles.divider, isDarkMode && { backgroundColor: '#1F1F1F' }]} />
               <TouchableOpacity style={styles.menuItem} onPress={changeTeam}>
@@ -633,7 +660,66 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: 'bold',
     color: '#666',
-  }
+  },
+  menuColumnItem: {
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  menuItemHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  menuSubText: {
+    fontSize: 12,
+    color: '#888',
+    marginTop: 2,
+  },
+  themeStatusText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#666',
+  },
+  themePickerContainer: {
+    flexDirection: 'row',
+    backgroundColor: '#F0F2F5',
+    borderRadius: 12,
+    padding: 4,
+    gap: 4,
+  },
+  themeOptionPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+    borderRadius: 8,
+    gap: 6,
+  },
+  themeOptionPillDark: {
+    backgroundColor: 'transparent',
+  },
+  themeOptionActive: {
+    backgroundColor: '#e63946',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.15,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  themeOptionActiveDark: {
+    backgroundColor: '#e63946',
+  },
+  themeOptionText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#555',
+  },
+  themeOptionTextActive: {
+    color: '#FFF',
+    fontWeight: '700',
+  },
 });
 
 export default SettingsScreen;
